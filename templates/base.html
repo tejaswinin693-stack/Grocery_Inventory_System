@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}FreshMart Grocery — Inventory & Sales{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="brand-logo">🛒</div>
+                <div>
+                    <div class="brand-title">FreshMart</div>
+                    <div class="brand-subtitle">Grocery Manager</div>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <a href="{{ url_for('dashboard') }}" class="nav-link {% if request.endpoint in ['dashboard', 'index'] %}active{% endif %}">
+                    <span class="nav-icon">📊</span>
+                    <span>Dashboard</span>
+                    {% if nav_low_stock_count > 0 %}
+                        <span class="badge badge-danger">{{ nav_low_stock_count }}</span>
+                    {% endif %}
+                </a>
+                <a href="{{ url_for('products') }}" class="nav-link {% if request.endpoint == 'products' %}active{% endif %}">
+                    <span class="nav-icon">🥦</span>
+                    <span>Grocery Stock</span>
+                </a>
+                <a href="{{ url_for('sales') }}" class="nav-link {% if request.endpoint == 'sales' %}active{% endif %}">
+                    <span class="nav-icon">🧾</span>
+                    <span>Billing &amp; Sales</span>
+                </a>
+                <a href="{{ url_for('reports') }}" class="nav-link {% if request.endpoint == 'reports' %}active{% endif %}">
+                    <span class="nav-icon">📈</span>
+                    <span>Sales Reports</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <div class="user-avatar">👤</div>
+                    <div>
+                        <div class="user-name">{{ session.get('full_name', 'Owner') }}</div>
+                        <div class="user-role">Shop Admin</div>
+                    </div>
+                </div>
+                <a href="{{ url_for('logout') }}" class="btn btn-outline btn-sm btn-block">Logout</a>
+            </div>
+        </aside>
+
+        <div class="main-wrapper">
+            <header class="topbar">
+                <button class="menu-toggle" id="menuToggle" aria-label="Toggle Sidebar">☰</button>
+                <h2 class="page-heading">{% block page_heading %}Dashboard{% endblock %}</h2>
+                <div class="topbar-actions">
+                    <a href="{{ url_for('sales') }}" class="btn btn-primary btn-sm">+ New Bill</a>
+                </div>
+            </header>
+
+            <main class="main-content">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        <div class="flash-messages">
+                            {% for category, message in messages %}
+                                <div class="alert alert-{{ category }}">{{ message }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                {% endwith %}
+
+                {% block content %}{% endblock %}
+            </main>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

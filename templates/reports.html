@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block title %}Sales Reports — FreshMart Grocery{% endblock %}
+{% block page_heading %}Daily &amp; Monthly Sales Reports{% endblock %}
+
+{% block content %}
+<div class="toolbar">
+    <div class="report-tabs">
+        <a href="{{ url_for('reports', mode='daily', date=selected_date) }}" class="btn {% if mode == 'daily' %}btn-primary{% else %}btn-outline{% endif %} btn-sm">Daily Report</a>
+        <a href="{{ url_for('reports', mode='monthly', month=selected_month) }}" class="btn {% if mode == 'monthly' %}btn-primary{% else %}btn-outline{% endif %} btn-sm">Monthly Report</a>
+        <a href="{{ url_for('reports', mode='all') }}" class="btn {% if mode == 'all' %}btn-primary{% else %}btn-outline{% endif %} btn-sm">All History</a>
+    </div>
+
+    {% if mode == 'daily' %}
+    <form method="GET" action="{{ url_for('reports') }}" class="search-form">
+        <input type="hidden" name="mode" value="daily">
+        <input type="date" name="date" value="{{ selected_date }}" class="search-input">
+        <button type="submit" class="btn btn-primary btn-sm">View Day</button>
+    </form>
+    {% elif mode == 'monthly' %}
+    <form method="GET" action="{{ url_for('reports') }}" class="search-form">
+        <input type="hidden" name="mode" value="monthly">
+        <input type="month" name="month" value="{{ selected_month }}" class="search-input">
+        <button type="submit" class="btn btn-primary btn-sm">View Month</button>
+    </form>
+    {% endif %}
+</div>
+
+<section class="stats-grid stats-grid-2">
+    <div class="stat-card">
+        <div class="stat-icon bg-green-soft">🧾</div>
+        <div class="stat-details">
+            <span class="stat-label">
+                {% if mode == 'monthly' %}Bills in {{ selected_month }}
+                {% elif mode == 'all' %}Total Bills (All Time)
+                {% else %}Bills on {{ selected_date }}{% endif %}
+            </span>
+            <strong class="stat-value">{{ summary.bill_count }}</strong>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon bg-green-soft">💰</div>
+        <div class="stat-details">
+            <span class="stat-label">
+                {% if mode == 'monthly' %}Revenue in {{ selected_month }}
+                {% elif mode == 'all' %}Total Revenue (All Time)
+                {% else %}Revenue on {{ selected_date }}{% endif %}
+            </span>
+            <strong class="stat-value">₹{{ "%.2f"|format(summary.total_revenue) }}</strong>
+        </div>
+    </div>
+</section>
+
+<section class="card">
+    <div class="card-header">
+        <h3>Transaction History</h3>
+    </div>
+    <div class="card-body">
+        {% if sales %}
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Bill Number</th>
+                            <th>Customer Name</th>
+                            <th>Total Amount</th>
+                            <th>Date &amp; Time</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sale in sales %}
+                        <tr>
+                            <td><strong>{{ sale.bill_number }}</strong></td>
+                            <td>{{ sale.customer_name }}</td>
+                            <td class="text-green"><strong>₹{{ "%.2f"|format(sale.total_amount) }}</strong></td>
+                            <td>{{ sale.created_at }}</td>
+                            <td>
+                                <button type="button" class="btn btn-outline btn-sm" onclick="viewBillDetails({{ sale.id }})">
+                                    View / Print Bill
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <p>No sales transactions found for this period.</p>
+            </div>
+        {% endif %}
+    </div>
+</section>
+
+<div class="modal" id="receiptModal">
+    <div class="modal-content modal-receipt">
+        <div class="modal-header no-print">
+            <h3>Customer Bill</h3>
+            <button type="button" class="modal-close" onclick="closeModal('receiptModal')">&times;</button>
+        </div>
+        <div class="modal-body" id="receiptContent"></div>
+        <div class="modal-footer no-print">
+            <button type="button" class="btn btn-outline" onclick="window.print()">🖨️ Print Bill</button>
+            <button type="button" class="btn btn-primary" onclick="closeModal('receiptModal')">Close</button>
+        </div>
+    </div>
+</div>
+{% endblock %}

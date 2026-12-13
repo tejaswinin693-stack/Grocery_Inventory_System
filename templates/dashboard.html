@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — FreshMart Grocery{% endblock %}
+{% block page_heading %}Supermarket Overview{% endblock %}
+
+{% block content %}
+<section class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-icon bg-green-soft">🛒</div>
+        <div class="stat-details">
+            <span class="stat-label">Total Products</span>
+            <strong class="stat-value">{{ total_products }}</strong>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-icon bg-green-soft">📦</div>
+        <div class="stat-details">
+            <span class="stat-label">Available Stock</span>
+            <strong class="stat-value">{{ "%.1f"|format(total_stock) }}</strong>
+            <small class="stat-sub">Total units across items</small>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-icon bg-green-soft">💰</div>
+        <div class="stat-details">
+            <span class="stat-label">Total Sales Revenue</span>
+            <strong class="stat-value">₹{{ "%.2f"|format(total_revenue) }}</strong>
+            <small class="stat-sub">Today: ₹{{ "%.2f"|format(today_revenue) }}</small>
+        </div>
+    </div>
+
+    <div class="stat-card {% if low_stock_items|length > 0 %}stat-card-alert{% endif %}">
+        <div class="stat-icon {% if low_stock_items|length > 0 %}bg-danger-soft{% else %}bg-green-soft{% endif %}">⚠️</div>
+        <div class="stat-details">
+            <span class="stat-label">Low-Stock Alerts</span>
+            <strong class="stat-value">{{ low_stock_items|length }}</strong>
+        </div>
+    </div>
+</section>
+
+<div class="dashboard-grid">
+    <section class="card">
+        <div class="card-header">
+            <h3>⚠️ Low-Stock Alerts</h3>
+            <a href="{{ url_for('products') }}" class="btn btn-outline btn-sm">Restock</a>
+        </div>
+        <div class="card-body">
+            {% if low_stock_items %}
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Product</th>
+                                <th>Stock Left</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in low_stock_items %}
+                            <tr>
+                                <td><code>{{ item.product_code }}</code></td>
+                                <td>{{ item.name }}</td>
+                                <td>
+                                    <span class="badge {% if item.stock_quantity == 0 %}badge-danger{% else %}badge-warning{% endif %}">
+                                        {{ item.stock_quantity }} {{ item.unit }}
+                                    </span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="empty-state"><p>✅ All grocery items are well-stocked!</p></div>
+            {% endif %}
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-header">
+            <h3>⏳ Expiring Soon (Next 7 Days)</h3>
+            <a href="{{ url_for('products') }}" class="btn btn-outline btn-sm">Check All</a>
+        </div>
+        <div class="card-body">
+            {% if expiring_items %}
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>Category</th>
+                                <th>Expiry Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in expiring_items %}
+                            <tr>
+                                <td><strong>{{ item.name }}</strong></td>
+                                <td>{{ item.category }}</td>
+                                <td>
+                                    {% if item.expiry_date < today_str %}
+                                        <span class="badge badge-danger">Expired ({{ item.expiry_date }})</span>
+                                    {% else %}
+                                        <span class="badge badge-warning">{{ item.expiry_date }}</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="empty-state"><p>✅ No products expiring within 7 days.</p></div>
+            {% endif %}
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-header">
+            <h3>🧾 Recent Sales</h3>
+            <a href="{{ url_for('reports') }}" class="btn btn-outline btn-sm">View Reports</a>
+        </div>
+        <div class="card-body">
+            {% if recent_sales %}
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Bill No.</th>
+                                <th>Customer</th>
+                                <th>Total</th>
+                                <th>Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for sale in recent_sales %}
+                            <tr>
+                                <td><strong>{{ sale.bill_number }}</strong></td>
+                                <td>{{ sale.customer_name }}</td>
+                                <td class="text-green"><strong>₹{{ "%.2f"|format(sale.total_amount) }}</strong></td>
+                                <td>{{ sale.created_at[:16] }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="empty-state"><p>No sales yet. <a href="{{ url_for('sales') }}">Create your first bill</a>.</p></div>
+            {% endif %}
+        </div>
+    </section>
+</div>
+{% endblock %}

@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% block title %}Billing & Sales — FreshMart Grocery{% endblock %}
+{% block page_heading %}Grocery Billing &amp; Sales{% endblock %}
+
+{% block content %}
+<div class="sales-layout">
+    <section class="card">
+        <div class="card-header">
+            <h3>Select Grocery Items</h3>
+            <input
+                type="text"
+                id="posSearch"
+                placeholder="Search by ID, name, or category..."
+                class="search-input search-input-sm"
+                onkeyup="filterPosProducts()"
+            >
+        </div>
+        <div class="card-body">
+            <div class="table-responsive pos-table-wrap">
+                <table class="data-table" id="posProductTable">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Item</th>
+                            <th>Price</th>
+                            <th>Stock</th>
+                            <th>Add</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for product in products %}
+                        <tr data-search="{{ (product.product_code ~ ' ' ~ product.name ~ ' ' ~ product.category)|lower }}">
+                            <td><code>{{ product.product_code }}</code></td>
+                            <td>
+                                <strong>{{ product.name }}</strong><br>
+                                <small class="text-muted">{{ product.category }}</small>
+                            </td>
+                            <td>₹{{ "%.2f"|format(product.price) }}/{{ product.unit }}</td>
+                            <td>
+                                {% if product.stock_quantity == 0 %}
+                                    <span class="badge badge-danger">0 {{ product.unit }}</span>
+                                {% elif product.stock_quantity <= product.low_stock_threshold %}
+                                    <span class="badge badge-warning">{{ product.stock_quantity }} {{ product.unit }}</span>
+                                {% else %}
+                                    <span class="badge badge-success">{{ product.stock_quantity }} {{ product.unit }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <button
+                                    type="button"
+                                    class="btn btn-primary btn-sm"
+                                    {% if product.stock_quantity == 0 %}disabled{% endif %}
+                                    onclick='addToBill({{ product.id }}, {{ product.product_code|tojson }}, {{ product.name|tojson }}, {{ product.price }}, {{ product.stock_quantity }}, {{ product.unit|tojson }})'
+                                >
+                                    + Add
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <section class="card bill-panel">
+        <div class="card-header">
+            <h3>🧾 Customer Bill</h3>
+            <button type="button" class="btn btn-outline btn-sm" onclick="clearBill()">Clear</button>
+        </div>
+        <div class="card-body">
+            <div class="form-group">
+                <label for="customerName">Customer Name (Optional)</label>
+                <input type="text" id="customerName" placeholder="Walk-in Customer">
+            </div>
+
+            <div id="billError" class="alert alert-danger" style="display: none;"></div>
+
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Item</th>
+                            <th>Qty</th>
+                            <th>Subtotal</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="billItemsBody">
+                        <tr>
+                            <td colspan="4" class="text-center text-muted">No items added yet.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="bill-summary">
+                <div class="bill-total-row">
+                    <span>Grand Total:</span>
+                    <strong id="billGrandTotal" class="text-green">₹0.00</strong>
+                </div>
+                <button
+                    type="button"
+                    id="generateBillBtn"
+                    class="btn btn-primary btn-block"
+                    onclick="submitSale()"
+                    disabled
+                >
+                    Complete Sale &amp; Print Bill
+                </button>
+            </div>
+        </div>
+    </section>
+</div>
+
+<div class="modal" id="receiptModal">
+    <div class="modal-content modal-receipt">
+        <div class="modal-header no-print">
+            <h3>✅ Bill Generated</h3>
+            <button type="button" class="modal-close" onclick="closeReceiptAndReload()">&times;</button>
+        </div>
+        <div class="modal-body" id="receiptContent"></div>
+        <div class="modal-footer no-print">
+            <button type="button" class="btn btn-outline" onclick="window.print()">🖨️ Print Bill</button>
+            <button type="button" class="btn btn-primary" onclick="closeReceiptAndReload()">Done</button>
+        </div>
+    </div>
+</div>
+{% endblock %}

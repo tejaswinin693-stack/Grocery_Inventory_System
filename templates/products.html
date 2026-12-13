@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+
+{% block title %}Grocery Stock — FreshMart Grocery{% endblock %}
+{% block page_heading %}Grocery Products &amp; Expiry Tracking{% endblock %}
+
+{% block content %}
+<div class="toolbar">
+    <form method="GET" action="{{ url_for('products') }}" class="search-form">
+        <input
+            type="text"
+            name="q"
+            value="{{ search_query }}"
+            placeholder="Search by ID (e.g. GRC-101) or product name..."
+            class="search-input"
+        >
+        <select name="category" class="search-select">
+            <option value="">All Categories</option>
+            {% for cat in categories %}
+                <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary">Filter</button>
+        {% if search_query or selected_category %}
+            <a href="{{ url_for('products') }}" class="btn btn-outline">Reset</a>
+        {% endif %}
+    </form>
+
+    <button type="button" class="btn btn-primary" onclick="openAddProductModal()">+ Add Grocery Item</button>
+</div>
+
+<section class="card">
+    <div class="card-header">
+        <h3>Grocery Inventory ({{ products|length }} items)</h3>
+    </div>
+    <div class="card-body">
+        {% if products %}
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Product Name</th>
+                            <th>Category</th>
+                            <th>Price</th>
+                            <th>Stock &amp; Unit</th>
+                            <th>Expiry Date</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for product in products %}
+                        <tr>
+                            <td><code>{{ product.product_code }}</code></td>
+                            <td><strong>{{ product.name }}</strong></td>
+                            <td>{{ product.category }}</td>
+                            <td>₹{{ "%.2f"|format(product.price) }} / {{ product.unit }}</td>
+                            <td>
+                                {% if product.stock_quantity == 0 %}
+                                    <span class="badge badge-danger">0 {{ product.unit }} (Out)</span>
+                                {% elif product.stock_quantity <= product.low_stock_threshold %}
+                                    <span class="badge badge-warning">{{ product.stock_quantity }} {{ product.unit }} (Low)</span>
+                                {% else %}
+                                    <span class="badge badge-success">{{ product.stock_quantity }} {{ product.unit }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if product.expiry_date %}
+                                    {% if product.expiry_date < today_str %}
+                                        <span class="badge badge-danger">Expired: {{ product.expiry_date }}</span>
+                                    {% elif product.expiry_date <= soon_str %}
+                                        <span class="badge badge-warning">Soon: {{ product.expiry_date }}</span>
+                                    {% else %}
+                                        {{ product.expiry_date }}
+                                    {% endif %}
+                                {% else %}
+                                    <span class="text-muted">N/A</span>
+                                {% endif %}
+                            </td>
+                            <td class="actions-cell">
+                                <button
+                                    type="button"
+                                    class="btn btn-outline btn-sm"
+                                    onclick='openEditProductModal({{ product.id }}, {{ product.product_code|tojson }}, {{ product.name|tojson }}, {{ product.category|tojson }}, {{ product.price }}, {{ product.stock_quantity }}, {{ product.unit|tojson }}, {{ product.low_stock_threshold }}, {{ (product.expiry_date or "")|tojson }})'
+                                >
+                                    Edit
+                                </button>
+                                <form
+                                    method="POST"
+                                    action="{{ url_for('delete_product', product_id=product.id) }}"
+                                    class="inline-form"
+                                    onsubmit="return confirm('Delete {{ product.name }}?');"
+                                >
+                                    <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <p>No grocery products found.</p>
+            </div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- Add Product Modal -->
+<div class="modal" id="addProductModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Add Grocery Product</h3>
+            <button type="button" class="modal-close" onclick="closeModal('addProductModal')">&times;</button>
+        </div>
+        <form method="POST" action="{{ url_for('add_product') }}">
+            <div class="modal-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="add_product_code">Product ID *</label>
+                        <input type="text" id="add_product_code" name="product_code" placeholder="e.g. GRC-113" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="add_category">Category *</label>
+                        <select id="add_category" name="category" required>
+                            {% for cat in categories %}
+                                <option value="{{ cat }}">{{ cat }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="add_name">Product Name *</label>
+                    <input type="text" id="add_name" name="name" placeholder="e.g. Aashirvaad Atta (5kg)" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="add_price">Price (₹) *</label>
+                        <input type="number" id="add_price" name="price" step="0.01" min="0" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="add_stock">Stock Quantity *</label>
+                        <input type="number" id="add_stock" name="stock_quantity" step="0.01" min="0" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="add_unit">Unit *</label>
+                        <select id="add_unit" name="unit" required>
+                            {% for u in units %}
+                                <option value="{{ u }}">{{ u }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="add_threshold">Low-Stock Alert At</label>
+                        <input type="number" id="add_threshold" name="low_stock_threshold" step="0.01" min="0" value="5">
+                    </div>
+                    <div class="form-group">
+                        <label for="add_expiry">Expiry Date</label>
+                        <input type="date" id="add_expiry" name="expiry_date">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="closeModal('addProductModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Product</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Product Modal -->
+<div class="modal" id="editProductModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Edit Grocery Product</h3>
+            <button type="button" class="modal-close" onclick="closeModal('editProductModal')">&times;</button>
+        </div>
+        <form method="POST" id="editProductForm" action="">
+            <div class="modal-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="edit_product_code">Product ID *</label>
+                        <input type="text" id="edit_product_code" name="product_code" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_category">Category *</label>
+                        <select id="edit_category" name="category" required>
+                            {% for cat in categories %}
+                                <option value="{{ cat }}">{{ cat }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="edit_name">Product Name *</label>
+                    <input type="text" id="edit_name" name="name" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="edit_price">Price (₹) *</label>
+                        <input type="number" id="edit_price" name="price" step="0.01" min="0" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_stock">Stock Quantity *</label>
+                        <input type="number" id="edit_stock" name="stock_quantity" step="0.01" min="0" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_unit">Unit *</label>
+                        <select id="edit_unit" name="unit" required>
+                            {% for u in units %}
+                                <option value="{{ u }}">{{ u }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="edit_threshold">Low-Stock Alert At</label>
+                        <input type="number" id="edit_threshold" name="low_stock_threshold" step="0.01" min="0">
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_expiry">Expiry Date</label>
+                        <input type="date" id="edit_expiry" name="expiry_date">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="closeModal('editProductModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Update Product</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
